@@ -7,9 +7,19 @@ until every strand glistens, crackles, and tastes toasted.
 
 Gates enforced before writing (the entry must pass all of them):
 - non-empty and not only whitespace
+- strict whitespace: no leading or trailing whitespace and no runs of
+  two or more spaces, so the shipped text is exactly the judged text
+  (no silent whitespace-collapsing or trimming is applied)
+- no control characters (any character with ord < 32 or ord == 127
+  is rejected)
 - a single line (no newline or carriage return characters)
 - at most 180 characters
 - encodable as UTF-8
+
+The strict whitespace and control-character gates exist so that what
+is written to entry.txt is byte-for-byte the sentence that was judged:
+invisible padding, double spaces, or embedded control bytes would
+otherwise change the judged text without changing how it reads.
 
 The program writes LINE plus a trailing newline to entry.txt inside
 $MAKEFUN_OUTPUT_DIR (or /output when unset), creating the directory.
@@ -29,12 +39,27 @@ MAX_CHARS = 180
 
 
 def check(text):
-    """Return a list of gate-failure reasons for text (empty means pass)."""
+    """Return a list of gate-failure reasons for text (empty means pass).
+
+    Validation is strict and never normalises the input: leading or
+    trailing whitespace, runs of multiple spaces, and control
+    characters all fail loudly instead of being silently collapsed,
+    so the text that ships is exactly the text that was judged.
+    """
     reasons = []
     if not text:
         reasons.append("empty")
     if text and not text.strip():
         reasons.append("only whitespace")
+    if text != text.strip():
+        reasons.append("leading or trailing whitespace")
+    if "  " in text:
+        reasons.append("multiple consecutive spaces")
+    for ch in text:
+        code = ord(ch)
+        if code < 32 or code == 127:
+            reasons.append(f"control character: U+{code:04X}")
+            break
     if "\n" in text or "\r" in text:
         reasons.append("not a single line")
     if len(text) > MAX_CHARS:
